@@ -1,0 +1,45 @@
+{
+  "name": "firstchat",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    // Ta base de données : `npm run setup` la crée et remplit son id.
+    { "binding": "DB", "database_name": "firstchat", "database_id": "REPLACE_D1_DATABASE_ID" }
+  ],
+  // Workers AI : Deepgram/Whisper transcrivent les messages vocaux (src/media.ts).
+  "ai": { "binding": "AI" },
+  // Les envois automatiques de l'IA passent par ici : les pauses de frappe dépassent les ~30 s qu'a le waitUntil d'un
+  // webhook, alors qu'une tâche de file d'attente a plusieurs minutes. `npm run setup` crée la file.
+  "queues": {
+    "producers": [{ "binding": "SEND_QUEUE", "queue": "firstchat-send" }],
+    "consumers": [{ "queue": "firstchat-send", "max_batch_size": 10, "max_batch_timeout": 1 }]
+  },
+  // Messagerie en temps réel : un Durable Object garde les WebSockets des onglets ouverts et est prévenu à chaque changement (src/live.ts).
+  "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveHub" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveHub"] }],
+  // Chaque minute : prépare les réponses des conversations devenues calmes, envoie les brouillons de l'IA arrivés à l'heure, fait expirer les vieux.
+  "triggers": { "crons": ["* * * * *"] },
+  "vars": {
+    // Le lien que tes automatisations envoient comme {{MON_LIEN}} : n'importe quel lien à toi (modifiable plus tard dans les Réglages de la console).
+    "MON_LIEN": "https://REPLACE_YOUR_LINK",
+    // Coupé tant que tu ne l'as pas regardé tourner sur des conversations de test ; l'interrupteur IA de la console le bascule sans redéployer.
+    "AUTOPILOT": "false",
+    // Délai d'envoi de l'IA après la rédaction ; plafonné à 5 s de toute façon (Meta : réponses automatiques en moins de 30 s).
+    "REPLY_DELAY_MIN_S": "2",
+    "REPLY_DELAY_MAX_S": "5",
+    "TRANSPORT": "meta",
+    // Les envois de l'IA ont l'air tapés à la main : vu, petits points de frappe, une pause adaptée à chaque bulle (src/setter.ts deliver).
+    "TYPING": "true",
+    // L'id de ton app Meta (le setup te le demande) : App settings → Basic → "App ID" sur une app en Unified login (toutes
+    // les apps créées depuis fin octobre 2026) ; pour une ancienne app, l'"Instagram app ID" de API setup with Instagram login.
+    "META_IG_APP_ID": "REPLACE_INSTAGRAM_APP_ID",
+    // Unified login uniquement : l'id de la configuration de connexion (API setup with Unified login → Configure your app).
+    // Vide = l'ancienne connexion Instagram. Le setup le remplit.
+    "META_LOGIN_CONFIG_ID": ""
+  }
+  // Les mots de passe et les clés ne vont jamais dans ce fichier. Ils vivent dans .env, et `npm run setup` les stocke
+  // chiffrés dans le Worker : INBOUND_SECRET, ADMIN_PASSWORD, META_VERIFY_TOKEN, META_APP_SECRET (l'App secret ; pour
+  // une ancienne app, l'Instagram app secret) ; en option ANTHROPIC_API_KEY (l'IA, la lecture des photos), ALERT_TOPIC,
+  // SKOOL_AUTH_TOKEN, REVIEW_PASSWORD, MANYCHAT_API_KEY.
+}
